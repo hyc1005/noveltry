@@ -4,7 +4,7 @@
 
 主命令为 `noveltry`，过渡期保留 `novel` 兼容别名；内部 Python 包名仍为 `novel_engine`。
 
-首版面向个人自用：CLI + Coding Agent Skill，不包含 Web UI、向量数据库、云同步或全自动连写。
+首版面向个人自用：CLI + 本地 Web 可视化工作台 + GUI 内置 Agent + Coding Agent Skill，不包含云同步、多用户或全自动连写。
 
 ## 视频教程
 
@@ -14,6 +14,25 @@
 - 中文字幕：[getting-started.zh-CN.srt](tutorial/getting-started.zh-CN.srt)
 - 章节时间轴：[chapters.txt](tutorial/chapters.txt)
 - 视频制作与重渲染说明：[tutorial/README.md](tutorial/README.md)
+
+## 可视化工作台
+
+安装 GUI 依赖并启动：
+
+```powershell
+.venv\Scripts\python -m pip install -e ".[gui]"
+.venv\Scripts\noveltry.exe --root . gui
+```
+
+命令会自动打开 `http://127.0.0.1:8765`。工作台包含：
+
+- 项目工作台、章节创作、设定与伏笔、旧文检索、模型费用和设置视图。
+- 合同、上下文、初稿、审计、去味、最终稿与 Diff 工作区。
+- `Ctrl+K` 命令面板，可搜索并执行全部注册动作。
+- 右侧内置 Agent，可通过自然语言调用与按钮相同的动作。
+- 底部动作时间线，显示动作状态、耗时、费用和产物。
+
+Agent 可以连续执行只读与生成类动作，但接受初稿、保存修订稿、提交章节、修改设定和配置都必须经过用户确认。服务只监听本机地址，API Key 不会返回前端。
 
 ## 功能
 
@@ -27,6 +46,7 @@
 - 原子提交：正文、状态、Markdown 视图一致落盘，Git 失败自动回滚。
 - SQLite FTS5 中文检索，索引可随时删除重建。
 - token 与费用账本、单章/项目预算、有限重试和离线假 Provider。
+- 本地 Web 工作台、命令面板、内置 Agent、SSE 动作流与敏感操作确认门禁。
 
 ## 环境要求
 
@@ -193,6 +213,14 @@ Skill 源文件位于 `skills/novel-writer/SKILL.md`。如需让当前 Coding Ag
 .venv/Scripts/python -m pytest
 ```
 
+浏览器端到端冒烟：
+
+```powershell
+.venv/Scripts/python -m pip install -e ".[e2e]"
+.venv/Scripts/python -m playwright install chromium
+.venv/Scripts/python e2e/gui_smoke.py
+```
+
 测试覆盖状态机、上下文隔离、去味白名单、FTS5 重建、预算停止、JSON 重试、Git 失败回滚、重复提交保护、CLI 和连续 10 章离线验收。
 
 ## 安全与边界
@@ -200,7 +228,7 @@ Skill 源文件位于 `skills/novel-writer/SKILL.md`。如需让当前 Coding Ag
 - API Key 只从环境变量读取，日志只记录模型、token、单价版本和费用，不记录密钥。
 - 所有模型结构化输出必须通过 Pydantic 校验。
 - 语义审计不会自动发布章节；每章都必须人工采纳。
-- 首版不支持多用户、Web UI、富文本编辑、云同步、向量数据库或数十章自动连写。
+- 首版不支持多用户、云同步、原生桌面壳、向量数据库或数十章自动连写。
 - 衍生索引和视图不应手工编辑；需要修正时回到权威账本或作者源文件。
 
 ## 模型价格参考

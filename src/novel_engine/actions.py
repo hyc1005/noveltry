@@ -84,6 +84,7 @@ class EmptyArgs(BaseModel):
 
 class TitleArgs(BaseModel):
     title: str | None = None
+    path: str | None = None
 
 
 class OpenProjectArgs(BaseModel):
@@ -296,7 +297,10 @@ class ActionService:
         )
 
     def _init(self, service: "ActionService", args: TitleArgs) -> dict[str, Any]:
-        project = Project.init(service.root, args.title)
+        root = Path(args.path).expanduser() if args.path else service.root
+        if not root.is_absolute():
+            root = service.root / root
+        project = Project.init(root, args.title)
         service.root = project.root
         return {"ok": True, "stage": "init", "root": str(project.root), "title": project.config.title}
 
@@ -347,6 +351,7 @@ class ActionService:
             routes[name] = route.model_dump(mode="json")
             routes[name]["key_set"] = bool(os.environ.get(route.api_key_env))
         return {
+            "config_text": project.config_path.read_text(encoding="utf-8"),
             "title": project.config.title,
             "target_chars": project.config.target_chars,
             "max_context_tokens": project.config.max_context_tokens,

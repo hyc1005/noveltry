@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 from fastapi.testclient import TestClient
 
 from novel_engine.project import Project
@@ -54,3 +56,34 @@ def test_non_local_host_is_rejected(project: Project) -> None:
     client = TestClient(create_app(project.root), base_url="http://example.com")
     response = client.get("/api/bootstrap")
     assert response.status_code == 403
+
+
+def test_static_gui_is_served(project: Project) -> None:
+    client = TestClient(create_app(project.root), base_url="http://127.0.0.1")
+    index = client.get("/")
+    assert index.status_code == 200
+    assert "Noveltry" in index.text
+    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/styles.css").status_code == 200
+
+
+def test_agent_api_runs_chapter_chain(project: Project) -> None:
+    client = TestClient(create_app(project.root), base_url="http://127.0.0.1")
+    token = client.get("/api/bootstrap").json()["csrf_token"]
+    headers = {"X-Noveltry-Token": token}
+    session = client.post("/api/agent/sessions", headers=headers, json={}).json()
+    session_id = session["session_id"]
+    client.post(
+        f"/api/agent/sessions/{session_id}/messages",
+        headers=headers,
+        json={"message": "帮我生成第1章并给出审计结果，不要提交"},
+    )
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        payload = client.get(f"/api/agent/sessions/{session_id}").json()
+        if payload["status"] == "done":
+            break
+        time.sleep(0.05)
+    assert payload["status"] == "done"
+    action_ids = [event["payload"].get("action_id") for event in payload["events"] if event["type"] == "agent.action.completed"]
+    assert action_ids == ["chapter.plan", "chapter.compose", "chapter.draft", "chapter.audit", "chapter.deslop"]

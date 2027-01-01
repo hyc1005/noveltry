@@ -229,6 +229,19 @@ class ProviderResponse(StrictModel):
     usage: TokenUsage = Field(default_factory=TokenUsage)
 
 
+class ToolCall(StrictModel):
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolResponse(StrictModel):
+    content: str = ""
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    model: str = Field(min_length=1)
+    usage: TokenUsage = Field(default_factory=TokenUsage)
+
+
 class ProviderConfig(StrictModel):
     name: str = Field(min_length=1)
     base_url: str = Field(min_length=1)

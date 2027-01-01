@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Noveltry</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">N</span><div><strong>Noveltry</strong><small>LOCAL-FIRST NOVEL STUDIO</small></div></div>
+    <div class="topbar-project">
+      <span id="project-title">未打开项目</span>
+      <span class="pill" id="mode-pill">离线</span>
+      <span class="pill" id="progress-pill">0 章</span>
+      <span class="pill" id="budget-pill">¥0 / ¥100</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn ghost" id="open-project">打开项目</button>
+      <button class="btn primary" id="new-project">新建小说</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <nav>
+        <button class="nav-item active" data-view="dashboard">工作台</button>
+        <button class="nav-item" data-view="chapters">章节创作</button>
+        <button class="nav-item" data-view="canon">设定与伏笔</button>
+        <button class="nav-item" data-view="search">旧文检索</button>
+        <button class="nav-item" data-view="cost">模型费用</button>
+        <button class="nav-item" data-view="settings">设置</button>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="command-trigger" id="command-trigger"><span>命令面板</span><kbd>Ctrl K</kbd></button>
+        <small>所有按钮与 Agent 共用同一动作层</small>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <section id="view-dashboard" class="view active"></section>
+      <section id="view-chapters" class="view"></section>
+      <section id="view-canon" class="view"></section>
+      <section id="view-search" class="view"></section>
+      <section id="view-cost" class="view"></section>
+      <section id="view-settings" class="view"></section>
+    </main>
+
+    <aside class="agent-panel">
+      <div class="panel-title"><span>Noveltry Agent</span><span class="dot"></span></div>
+      <div id="agent-messages" class="agent-messages">
+        <div class="agent-empty">内置 Agent 将在这里理解你的创作指令，并调用与按钮相同的动作。</div>
+      </div>
+      <form id="agent-form" class="agent-form">
+        <textarea id="agent-input" placeholder="例如：帮我生成下一章并给出审计结果，不要提交" rows="3"></textarea>
+        <button class="btn primary" type="submit">发送</button>
+      </form>
+    </aside>
+  </div>
+
+  <footer class="timeline">
+    <div class="timeline-title">动作时间线</div>
+    <div id="timeline-items" class="timeline-items"><span class="muted">尚无动作</span></div>
+  </footer>
+
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -46,6 +46,12 @@ def test_cli_cost_report(project: Project) -> None:
     assert json.loads(result.stdout)["calls"] == 0
 
 
+def test_cli_exposes_gui_command() -> None:
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    assert "gui" in result.stdout
+
+
 def test_cli_full_chapter_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NOVEL_FAKE", "1")
     root = tmp_path / "cli-flow"

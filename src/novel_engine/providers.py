@@ -13,6 +13,8 @@ from .models import (
     BookConfig,
     ProviderConfig,
     ProviderResponse,
+    ToolCall,
+    ToolResponse,
     TokenUsage,
     UsageRecord,
 )
@@ -72,6 +74,60 @@ class OpenAIProvider:
             raise ProviderError("模型接口返回空内容")
         return ProviderResponse(content=str(content), model=model, usage=usage)
 
+    def complete_with_tools(self, system: str, user: str, tools: list[dict]) -> ToolResponse:
+        api_key = os.environ.get(self.config.api_key_env)
+        if not api_key:
+            raise ProviderError(f"缺少环境变量 {self.config.api_key_env}")
+        payload = {
+            "model": self.config.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "temperature": 0.3,
+            "max_tokens": self.max_output_tokens,
+            "tools": tools,
+            "tool_choice": "auto",
+        }
+        try:
+            response = httpx.post(
+                f"{self.config.base_url.rstrip('/')}/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json=payload,
+                timeout=120.0,
+            )
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"Agent 模型请求失败：{type(exc).__name__}") from exc
+        if response.status_code >= 400:
+            raise ProviderError(f"Agent 模型接口返回 HTTP {response.status_code}")
+        try:
+            data = response.json()
+            message = data["choices"][0]["message"]
+            usage_data = data.get("usage", {})
+            usage = TokenUsage(
+                input_tokens=int(usage_data.get("prompt_tokens", 0)),
+                output_tokens=int(usage_data.get("completion_tokens", 0)),
+                cached_tokens=int(usage_data.get("prompt_tokens_details", {}).get("cached_tokens", 0) or 0),
+            )
+            calls = []
+            for item in message.get("tool_calls", []) or []:
+                function = item["function"]
+                calls.append(
+                    ToolCall(
+                        id=str(item["id"]),
+                        name=str(function["name"]),
+                        arguments=json.loads(function.get("arguments", "{}")),
+                    )
+                )
+            return ToolResponse(
+                content=str(message.get("content") or ""),
+                tool_calls=calls,
+                model=str(data.get("model", self.config.model)),
+                usage=usage,
+            )
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise ProviderError("Agent 模型响应格式无效") from exc
+
 
 class FakeProvider:
     """Deterministic offline provider used by tests and NOVEL_FAKE=1."""
@@ -94,7 +150,7 @@ class FakeProvider:
         return int(match.group(1))
 
     def complete(self, system: str, user: str, json_mode: bool) -> ProviderResponse:
-        if "章节合同" in system or "小说规划师" in system:
+        if "小说规划师" in system:
             chapter = self._chapter(user)
             content = json.dumps(
                 {
@@ -220,6 +276,51 @@ class FakeProvider:
             )
         usage = TokenUsage(input_tokens=max(1, len(user) // 2), output_tokens=max(1, len(content) // 2))
         return ProviderResponse(content=content, model=self.config.model, usage=usage)
+
+    def complete_with_tools(self, system: str, user: str, tools: list[dict]) -> ToolResponse:
+        try:
+            payload = json.loads(user)
+        except json.JSONDecodeError:
+            payload = {"message": user}
+        message = str(payload.get("message", ""))
+        executed = list(payload.get("executed_actions", []))
+        chapter_match = re.search(r"第?\s*(\d+)\s*章", message)
+        chapter = int(chapter_match.group(1)) if chapter_match else 1
+        action_id = None
+        args: dict = {}
+        if not executed:
+            if "状态" in message or "进度" in message:
+                action_id = "project.status"
+            else:
+                action_id = "chapter.plan"
+                args = {"chapter": chapter}
+        else:
+            sequence = ["chapter.plan", "chapter.compose", "chapter.draft", "chapter.audit", "chapter.deslop"]
+            if executed[0] == "project.status":
+                action_id = None
+            else:
+                next_action = next((item for item in sequence if item not in executed), None)
+                if next_action:
+                    action_id = next_action
+                    args = {"chapter": chapter}
+        if action_id:
+            call = ToolCall(id=f"call-{len(executed) + 1}", name=action_id, arguments=args)
+            return ToolResponse(
+                content="",
+                tool_calls=[call],
+                model=self.config.model,
+                usage=TokenUsage(input_tokens=100, output_tokens=30),
+            )
+        content = (
+            "已完成状态查询。"
+            if executed and executed[0] == "project.status"
+            else "本章规划、起草、审计和去味已完成。请查看动作结果，确认后再提交。"
+        )
+        return ToolResponse(
+            content=content,
+            model=self.config.model,
+            usage=TokenUsage(input_tokens=100, output_tokens=40),
+        )
 
 
 class ModelRouter:
