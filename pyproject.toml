@@ -17,6 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.2"]
 video = ["Pillow>=10", "imageio-ffmpeg>=0.5"]
+gui = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
 
 [project.scripts]
 noveltry = "novel_engine.cli:app"

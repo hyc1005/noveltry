@@ -6,11 +6,8 @@ from typing import Annotated, Callable
 
 import typer
 
+from .actions import ActionRequest, ActionService
 from .errors import NovelEngineError
-from .index import SearchIndex
-from .pipeline import Engine
-from .project import Project
-from .storage import project_lock
 
 
 app = typer.Typer(help="Noveltry 本地优先中文小说创作引擎", no_args_is_help=True)
@@ -35,6 +32,19 @@ def _run(ctx: typer.Context, action: Callable[[], dict]) -> None:
         raise typer.Exit(1) from exc
 
 
+def _execute(ctx: typer.Context, action_id: str, args: dict, explicit_confirmation: bool = False) -> dict:
+    service = ActionService(ctx.obj["root"])
+    result = service.execute(
+        ActionRequest(action_id=action_id, args=args),
+        explicit_confirmation=explicit_confirmation,
+    )
+    if not result.ok:
+        raise NovelEngineError(result.message)
+    if result.status.value == "needs_confirmation":
+        raise NovelEngineError("该动作需要确认")
+    return result.data
+
+
 @app.callback()
 def main(
     ctx: typer.Context,
@@ -49,11 +59,8 @@ def init_command(
     ctx: typer.Context,
     title: Annotated[str | None, typer.Option("--title")] = None,
 ) -> None:
-    root = ctx.obj["root"]
-
     def action() -> dict:
-        project = Project.init(root, title)
-        return {"ok": True, "stage": "init", "root": str(project.root), "title": project.config.title}
+        return _execute(ctx, "project.init", {"title": title}, True)
 
     _run(ctx, action)
 
@@ -61,10 +68,7 @@ def init_command(
 @app.command("plan")
 def plan_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()]) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            contract = Engine(project).plan(chapter)
-        return contract.model_dump(mode="json")
+        return _execute(ctx, "chapter.plan", {"chapter": chapter})["contract"]
 
     _run(ctx, action)
 
@@ -72,10 +76,7 @@ def plan_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()]) 
 @app.command("compose")
 def compose_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()]) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            context = Engine(project).compose(chapter)
-        return context.model_dump(mode="json")
+        return _execute(ctx, "chapter.compose", {"chapter": chapter})["context"]
 
     _run(ctx, action)
 
@@ -83,10 +84,7 @@ def compose_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()
 @app.command("draft")
 def draft_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()]) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            draft = Engine(project).draft(chapter)
-        return {"stage": "draft", "chapter": chapter, "chars": len(draft.content), "model": draft.model}
+        return _execute(ctx, "chapter.draft", {"chapter": chapter})
 
     _run(ctx, action)
 
@@ -94,10 +92,7 @@ def draft_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()])
 @app.command("audit")
 def audit_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()]) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            report = Engine(project).audit(chapter)
-        return report.model_dump(mode="json")
+        return _execute(ctx, "chapter.audit", {"chapter": chapter})["audit"]
 
     _run(ctx, action)
 
@@ -105,10 +100,7 @@ def audit_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()])
 @app.command("deslop")
 def deslop_command(ctx: typer.Context, chapter: Annotated[int, typer.Argument()]) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            report = Engine(project).deslop(chapter)
-        return report.model_dump(mode="json")
+        return _execute(ctx, "chapter.deslop", {"chapter": chapter})["deslop"]
 
     _run(ctx, action)
 
@@ -121,10 +113,14 @@ def revise_command(
     accept: Annotated[bool, typer.Option("--accept", help="明确接受初稿作为修订稿")] = False,
 ) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            path = Engine(project).revise(chapter, text_file, accept)
-        return {"stage": "revise", "chapter": chapter, "final": str(path)}
+        if accept and text_file:
+            raise NovelEngineError("revise 必须且只能选择 --text-file 或 --accept")
+        if accept:
+            return _execute(ctx, "chapter.revise_accept", {"chapter": chapter}, True)
+        if text_file is None:
+            raise NovelEngineError("revise 必须且只能选择 --text-file 或 --accept")
+        content = text_file.read_text(encoding="utf-8")
+        return _execute(ctx, "chapter.revise_save", {"chapter": chapter, "content": content}, True)
 
     _run(ctx, action)
 
@@ -136,9 +132,7 @@ def commit_command(
     approve: Annotated[bool, typer.Option("--approve", help="确认采纳并提交")] = False,
 ) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            return Engine(project).commit(chapter, approve)
+        return _execute(ctx, "chapter.commit", {"chapter": chapter}, approve)
 
     _run(ctx, action)
 
@@ -146,9 +140,7 @@ def commit_command(
 @app.command("status")
 def status_command(ctx: typer.Context) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            return Engine(project).status()
+        return _execute(ctx, "project.status", {})
 
     _run(ctx, action)
 
@@ -160,10 +152,7 @@ def search_command(
     limit: Annotated[int, typer.Option("--limit", min=1, max=100)] = 20,
 ) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            results = SearchIndex(project).search(query, limit)
-        return {"query": query, "results": [item.model_dump(mode="json") for item in results]}
+        return _execute(ctx, "search.query", {"query": query, "limit": limit})
 
     _run(ctx, action)
 
@@ -171,9 +160,7 @@ def search_command(
 @app.command("rebuild-index")
 def rebuild_command(ctx: typer.Context) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            return Engine(project).rebuild_index()
+        return _execute(ctx, "project.rebuild_index", {})
 
     _run(ctx, action)
 
@@ -181,8 +168,20 @@ def rebuild_command(ctx: typer.Context) -> None:
 @app.command("cost")
 def cost_command(ctx: typer.Context, chapter: Annotated[int | None, typer.Argument()] = None) -> None:
     def action() -> dict:
-        project = Project(ctx.obj["root"])
-        with project_lock(project.root):
-            return Engine(project).ledger.report(chapter)
+        return _execute(ctx, "cost.report", {"chapter": chapter})
 
     _run(ctx, action)
+
+
+@app.command("gui")
+def gui_command(
+    ctx: typer.Context,
+    host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", min=1, max=65535)] = 8765,
+    no_open: Annotated[bool, typer.Option("--no-open")] = False,
+) -> None:
+    try:
+        from .web.app import run_gui
+    except ImportError as exc:
+        raise NovelEngineError("缺少 GUI 依赖，请安装：pip install -e '.[gui]'") from exc
+    run_gui(ctx.obj["root"], host=host, port=port, open_browser=not no_open)

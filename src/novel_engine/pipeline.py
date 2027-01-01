@@ -147,8 +147,11 @@ class Engine:
             content = draft_path.read_text(encoding="utf-8")
         else:
             content = text_file.read_text(encoding="utf-8")
-            if not content.strip():
-                raise ProjectError("修订稿为空")
+        return self.revise_content(chapter, content)
+
+    def revise_content(self, chapter: int, content: str) -> Path:
+        if not content.strip():
+            raise ProjectError("修订稿为空")
         final_path = self.project.final_path(chapter)
         atomic_write_text(final_path, content.rstrip() + "\n")
         return final_path

@@ -1,0 +1,1 @@
+"""Noveltry local web interface."""
