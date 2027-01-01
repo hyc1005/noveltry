@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Novel Engine 入门教程</title>
+<style>
+body{margin:0;background:#0b1020;color:#f8fafc;font:16px/1.7 system-ui,'Microsoft YaHei',sans-serif}
+main{max-width:980px;margin:40px auto;padding:0 20px}
+video{width:100%;border:1px solid #2a374e;border-radius:16px;background:#000}
+h1{margin-bottom:8px} .muted{color:#94a3b8} a{color:#6ee7b7}
+ul{line-height:2} code{color:#bfdbfe}
+</style>
+<main>
+<h1>Novel Engine 中文入门教程</h1>
+<p class="muted">约 7 分钟 · 中文旁白与字幕 · 离线假 Provider 演示</p>
+<video id="player" controls preload="metadata" poster="poster.png">
+  <source src="novel-engine-getting-started.mp4" type="video/mp4">
+  <track kind="subtitles" src="getting-started.zh-CN.srt" srclang="zh-CN" label="中文">
+</video>
+<p><a href="novel-engine-getting-started.mp4" download>下载 MP4</a> · <a href="getting-started.zh-CN.srt" download>下载字幕</a> · <a href="../README.md">查看完整 README</a></p>
+<h2>章节</h2><ul><li><a href="#t-0">00:00:00 · 从零写出你的第一章</a></li>
+<li><a href="#t-27">00:00:27 · 看完你将能独立完成</a></li>
+<li><a href="#t-52">00:00:52 · 开始前确认三件事</a></li>
+<li><a href="#t-81">00:01:21 · 安装引擎并验证命令</a></li>
+<li><a href="#t-111">00:01:51 · 初始化本地书籍与 Git</a></li>
+<li><a href="#t-141">00:02:21 · 模型路由与创作边界</a></li>
+<li><a href="#t-176">00:02:56 · 一条确定性的章节流水线</a></li>
+<li><a href="#t-210">00:03:30 · 规划、组装上下文并起草</a></li>
+<li><a href="#t-242">00:04:02 · 证据链审计与去 AI 味</a></li>
+<li><a href="#t-275">00:04:35 · 作者拥有最终采纳权</a></li>
+<li><a href="#t-308">00:05:08 · 原子提交，然后查状态、旧文和费用</a></li>
+<li><a href="#t-341">00:05:41 · 没有 API Key 也能先跑通</a></li>
+<li><a href="#t-371">00:06:11 · 先写三章，再决定如何扩展</a></li></ul>
+<h2>开始前的命令</h2>
+<p><code>python -m venv .venv</code> · <code>python -m pip install -e ".[dev]"</code></p>
+<script>
+document.querySelectorAll('a[href^="#t-"]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    const seconds = Number(link.getAttribute('href').slice(3));
+    const player = document.getElementById('player');
+    player.currentTime = seconds;
+    player.play();
+  });
+});
+</script>
+</main>
+</html>
